@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Advanced Financial Tracker</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e1e2e 0%, #2d2d44 100%);
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+        .container { max-width: 1600px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; margin-bottom: 30px; background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border-radius: 20px; padding: 30px; border: 1px solid rgba(255,255,255,0.1); }
+        .header h1 { font-size: 2.5rem; background: linear-gradient(135deg,#64ffda,#00bcd4); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom: 10px; }
+        .nav-tabs { display:flex; gap:10px; margin-bottom:30px; justify-content:center; flex-wrap:wrap; }
+        .tab-btn { background: rgba(255,255,255,0.05); border:2px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:12px 20px; border-radius:10px; cursor:pointer; font-weight:600; transition:all .3s; }
+        .tab-btn.active, .tab-btn:hover { background: linear-gradient(135deg,#64ffda,#00bcd4); color:#1e1e2e; border-color:#64ffda; }
+        .tab-content { display:none; }
+        .tab-content.active { display:block; }
+        .main-grid { display:grid; grid-template-columns:1fr 2fr; gap:30px; margin-bottom:30px; }
+        .sidebar { display:flex; flex-direction:column; gap:20px; }
+        .card { background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border-radius:20px; padding:25px; border:1px solid rgba(255,255,255,0.1); }
+        .card h2, .card h3 { color:#64ffda; margin-bottom:20px; font-size:1.4rem; }
+        .form-group { margin-bottom:20px; }
+        .form-row { display:grid; grid-template-columns:1fr 120px 100px 80px; gap:10px; align-items:end; }
+        .form-row-budget { display:grid; grid-template-columns:1fr 120px 80px; gap:10px; align-items:end; }
+        .form-row-goal { display:grid; grid-template-columns:1fr 120px 100px 80px; gap:10px; align-items:end; }
+        label { display:block; margin-bottom:8px; font-weight:500; color:#cbd5e1; }
+        input, select, textarea { width:100%; padding:12px 15px; border:2px solid rgba(255,255,255,0.1); border-radius:10px; background:rgba(255,255,255,0.05); color:#e2e8f0; font-size:1rem; transition:all .3s;}
+        input:focus, select:focus, textarea:focus { outline:none; border-color:#64ffda; box-shadow:0 0 0 3px rgba(100,255,218,0.1); }
+        .btn { background:linear-gradient(135deg,#64ffda,#00bcd4); color:#1e1e2e; border:none; padding:12px 20px; border-radius:10px; cursor:pointer; font-weight:600; font-size:.9rem; text-transform:uppercase; letter-spacing:.5px;}
+        .btn:hover { transform:translateY(-2px); box-shadow:0 10px 25px rgba(100,255,218,0.3); }
+        .btn-danger { background:linear-gradient(135deg,#ff6b6b,#ee5a52); color:white; padding:8px 12px; font-size:.8rem; border-radius:8px; }
+        .btn-secondary { background:rgba(255,255,255,0.1); color:#e2e8f0; border-radius:10px; padding:10px 14px; }
+        .summary-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:20px; margin-bottom:30px; }
+        .summary-card { background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border-radius:15px; padding:20px; text-align:center; border:1px solid rgba(255,255,255,0.1); position:relative; overflow:hidden; }
+        .summary-card::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:linear-gradient(90deg,#4ade80,#22c55e); }
+        .summary-card.expense::before { background:linear-gradient(90deg,#f87171,#ef4444); }
+        .summary-card.ratio::before { background:linear-gradient(90deg,#a78bfa,#8b5cf6); }
+        .summary-card.budget::before { background:linear-gradient(90deg,#fbbf24,#f59e0b); }
+        .summary-card h3 { font-size:.9rem; color:#cbd5e1; margin-bottom:10px; text-transform:uppercase; letter-spacing:1px; }
+        .summary-card .value { font-size:1.8rem; font-weight:700; margin-bottom:5px; }
+        .summary-card .label { font-size:.8rem; opacity:.7; }
+        .charts-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(400px,1fr)); gap:20px; }
+        .chart-container { background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); border-radius:20px; padding:25px; border:1px solid rgba(255,255,255,0.1); position:relative; overflow:hidden; }
+        .chart-container h3 { color:#64ffda; margin-bottom:15px; font-size:1.2rem; text-align:center; }
+        .canvas-container { position:relative; height:300px; }
+        .entries { margin-top:20px; max-height:300px; overflow-y:auto; }
+        .entry { display:flex; justify-content:space-between; align-items:center; padding:12px 15px; background:rgba(255,255,255,0.03); border-radius:8px; margin-bottom:8px; border-left:3px solid #64ffda; }
+        .entry-info { flex:1; }
+        .entry-name { font-weight:600; color:#e2e8f0; }
+        .entry-details { font-size:.9rem; color:#94a3b8; }
+        .entry-amount { font-weight:700; font-size:1.1rem; margin-right:10px; }
+        .income-amount { color:#4ade80; }
+        .expense-amount { color:#f87171; }
+        .budget-progress { margin:10px 0; }
+        .progress-bar { width:100%; height:8px; background:rgba(255,255,255,0.1); border-radius:4px; overflow:hidden; }
+        .progress-fill { height:100%; background:linear-gradient(90deg,#4ade80,#22c55e); transition:width .3s; }
+        .progress-fill.over-budget { background:linear-gradient(90deg,#f87171,#ef4444); }
+        .progress-text { font-size:.8rem; margin-top:5px; display:flex; justify-content:space-between; color:#cbd5e1; }
+        .goal-progress { margin:15px 0; }
+        .goal-card { background:rgba(255,255,255,0.03); border-radius:10px; padding:15px; margin-bottom:15px; border-left:3px solid #a78bfa; }
+        .goal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+        .goal-name { font-weight:600; color:#e2e8f0; }
+        .goal-target { color:#a78bfa; font-weight:600; }
+        .file-input { display:none; }
+        .file-label { display:inline-block; padding:10px 20px; background:rgba(255,255,255,0.1); border-radius:10px; cursor:pointer; transition:all .3s; }
+        .file-label:hover { background:rgba(255,255,255,0.2); }
+        .export-buttons { display:flex; gap:10px; flex-wrap:wrap; }
+        .category-tag { display:inline-block; background:rgba(100,255,218,0.2); color:#64ffda; padding:2px 8px; border-radius:12px; font-size:.7rem; margin-right:5px; }
+        @media (max-width:1200px) { .main-grid { grid-template-columns:1fr; } }
+        @media (max-width:768px) {
+            .form-row, .form-row-budget, .form-row-goal { grid-template-columns:1fr; gap:15px; }
+            .header h1 { font-size:2rem; }
+            .nav-tabs { flex-direction:column; align-items:center; }
+            .charts-grid { grid-template-columns:1fr; }
+        }
+        .modal { display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; background-color:rgba(0,0,0,0.7); }
+        .modal-content { background:linear-gradient(135deg,#1e1e2e 0%, #2d2d44 100%); margin:5% auto; padding:30px; border-radius:20px; width:90%; max-width:800px; max-height:80vh; overflow-y:auto; border:1px solid rgba(255,255,255,0.1); }
+        .close { color:#aaa; float:right; font-size:28px; font-weight:bold; cursor:pointer; }
+        .close:hover { color:#64ffda; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 Advanced Financial Tracker</h1>
+            <p>Complete financial management with budgets, goals, and insights</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
+            <button class="tab-btn" onclick="showTab('transactions', this)">💳 Transactions</button>
+            <button class="tab-btn" onclick="showTab('budgets', this)">🎯 Budgets</button>
+            <button class="tab-btn" onclick="showTab('goals', this)">🏆 Goals</button>
+            <button class="tab-btn" onclick="showTab('reports', this)">📈 Reports</button>
+            <button class="tab-btn" onclick="showTab('data', this)">💾 Data</button>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content active">
+            <div class="summary-cards">
+                <div class="summary-card">
+                    <h3>Total Income</h3>
+                    <div class="value income-amount" id="totalIncomeDisplay">₹0</div>
+                    <div class="label">This Month</div>
+                </div>
+                <div class="summary-card expense">
+                    <h3>Total Expenses</h3>
+                    <div class="value expense-amount" id="totalExpenseDisplay">₹0</div>
+                    <div class="label">This Month</div>
+                </div>
+                <div class="summary-card ratio">
+                    <h3>Income Ratio</h3>
+                    <div class="value" id="ratioDisplay" style="color:#a78bfa;">1:0</div>
+                    <div class="label">Income : Expense</div>
+                </div>
+                <div class="summary-card budget">
+                    <h3>Budget Status</h3>
+                    <div class="value" id="budgetStatusDisplay" style="color:#fbbf24;">0%</div>
+                    <div class="label">Used This Month</div>
+                </div>
+                <div class="summary-card">
+                    <h3>Net Savings</h3>
+                    <div class="value" id="savingsDisplay" style="color:#4ade80;">₹0</div>
+                    <div class="label">This Month</div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h3>📊 Monthly Income vs Expenses</h3>
+                    <div class="canvas-container"><canvas id="monthlyChart"></canvas></div>
+                </div>
+                <div class="chart-container">
+                    <h3>🥧 Expense Categories</h3>
+                    <div class="canvas-container"><canvas id="categoryChart"></canvas></div>
+                </div>
+                <div class="chart-container">
+                    <h3>💹 Cumulative Financial Overview</h3>
+                    <div class="canvas-container"><canvas id="cumulativeChart"></canvas></div>
+                </div>
+                <div class="chart-container">
+                    <h3>🎯 Budget vs Actual</h3>
+                    <div class="canvas-container"><canvas id="budgetChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transactions Tab -->
+        <div id="transactions" class="tab-content">
+            <div class="main-grid">
+                <div class="sidebar">
+                    <div class="card">
+                        <h2>📈 Add Income</h2>
+                        <div class="form-group">
+                            <div class="form-row">
+                                <div>
+                                    <label for="incomeSource">Source Name</label>
+                                    <input type="text" id="incomeSource" placeholder="e.g., Salary, Freelancing">
+                                </div>
+                                <div>
+                                    <label for="incomeAmount">Amount</label>
+                                    <input type="number" id="incomeAmount" placeholder="Amount">
+                                </div>
+                                <div>
+                                    <label for="incomeCategory">Category</label>
+                                    <select id="incomeCategory">
+                                        <option value="Salary">Salary</option>
+                                        <option value="Freelance">Freelance</option>
+                                        <option value="Investment">Investment</option>
+                                        <option value="Business">Business</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="incomeMonth">Month</label>
+                                    <select id="incomeMonth"></select>
+                                </div>
+                            </div>
+                            <button class="btn" onclick="addIncome()">Add Income</button>
+                        </div>
+                        <div class="entries" id="incomeEntries"></div>
+                    </div>
+
+                    <div class="card">
+                        <h2>📉 Add Expense</h2>
+                        <div class="form-group">
+                            <div class="form-row">
+                                <div>
+                                    <label for="expenseSource">Expense Name</label>
+                                    <input type="text" id="expenseSource" placeholder="e.g., Rent, Food, Utilities">
+                                </div>
+                                <div>
+                                    <label for="expenseAmount">Amount</label>
+                                    <input type="number" id="expenseAmount" placeholder="Amount">
+                                </div>
+                                <div>
+                                    <label for="expenseCategory">Category</label>
+                                    <select id="expenseCategory">
+                                        <option value="Food">Food</option>
+                                        <option value="Housing">Housing</option>
+                                        <option value="Transportation">Transportation</option>
+                                        <option value="Utilities">Utilities</option>
+                                        <option value="Entertainment">Entertainment</option>
+                                        <option value="Healthcare">Healthcare</option>
+                                        <option value="Shopping">Shopping</option>
+                                        <option value="Education">Education</option>
+                                        <option value="Donation">Donation</option>
+                                        <option value="Loan">Loan</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="expenseMonth">Month</label>
+                                    <select id="expenseMonth"></select>
+                                </div>
+                            </div>
+                            <button class="btn" onclick="addExpense()">Add Expense</button>
+                        </div>
+                        <div class="entries" id="expenseEntries"></div>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>📋 Recent Transactions</h3>
+                    <div id="recentTransactions" style="max-height:600px; overflow-y:auto;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Budgets Tab -->
+        <div id="budgets" class="tab-content">
+            <div class="main-grid">
+                <div class="card">
+                    <h2>🎯 Set Budget</h2>
+                    <div class="form-group">
+                        <div class="form-row-budget">
+                            <div>
+                                <label for="budgetCategory">Category</label>
+                                <select id="budgetCategory">
+                                    <option value="Food">Food</option>
+                                    <option value="Housing">Housing</option>
+                                    <option value="Transportation">Transportation</option>
+                                    <option value="Utilities">Utilities</option>
+                                    <option value="Entertainment">Entertainment</option>
+                                    <option value="Healthcare">Healthcare</option>
+                                    <option value="Shopping">Shopping</option>
+                                    <option value="Education">Education</option>
+                                    <option value="Donation">Donation</option>
+                                    <option value="Loan">Loan</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="budgetAmount">Monthly Limit</label>
+                                <input type="number" id="budgetAmount" placeholder="Amount">
+                            </div>
+                            <div>
+                                <label for="budgetMonth">Month</label>
+                                <select id="budgetMonth"></select>
+                            </div>
+                        </div>
+                        <button class="btn" onclick="addBudget()">Set Budget</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>📊 Budget Overview</h3>
+                    <div id="budgetOverview"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Goals Tab -->
+        <div id="goals" class="tab-content">
+            <div class="main-grid">
+                <div class="card">
+                    <h2>🏆 Financial Goals</h2>
+                    <div class="form-group">
+                        <div class="form-row-goal">
+                            <div>
+                                <label for="goalName">Goal Name</label>
+                                <input type="text" id="goalName" placeholder="e.g., Emergency Fund, Vacation">
+                            </div>
+                            <div>
+                                <label for="goalTarget">Target Amount</label>
+                                <input type="number" id="goalTarget" placeholder="Target">
+                            </div>
+                            <div>
+                                <label for="goalDeadline">Deadline</label>
+                                <input type="date" id="goalDeadline">
+                            </div>
+                            <div>
+                                <label for="goalCurrent">Current</label>
+                                <input type="number" id="goalCurrent" placeholder="0" value="0">
+                            </div>
+                        </div>
+                        <button class="btn" onclick="addGoal()">Add Goal</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>🎯 Goals Progress</h3>
+                    <div id="goalsProgress"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Reports Tab -->
+        <div id="reports" class="tab-content">
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h3>📈 Income Trend</h3>
+                    <div class="canvas-container"><canvas id="incomeTrendChart"></canvas></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>📉 Expense Trend</h3>
+                    <div class="canvas-container"><canvas id="expenseTrendChart"></canvas></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>💰 Net Worth Over Time</h3>
+                    <div class="canvas-container"><canvas id="netWorthChart"></canvas></div>
+                </div>
+
+                <div class="chart-container">
+                    <h3>🔍 Category Analysis</h3>
+                    <div class="canvas-container"><canvas id="categoryAnalysisChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Tab -->
+        <div id="data" class="tab-content">
+            <div class="main-grid">
+                <div class="card">
+                    <h2>📥 Import Data</h2>
+                    <div class="form-group">
+                        <label for="csvFile" class="file-label">
+                            📄 Choose CSV File
+                            <input type="file" id="csvFile" class="file-input" accept=".csv" onchange="importCSV(this)">
+                        </label>
+                        <p style="margin-top:10px; font-size:.9rem; opacity:.8;">CSV Format: Name, Amount, Category, Type (Income/Expense), Month (0-11)</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="jsonFile" class="file-label">
+                            📄 Choose JSON Backup
+                            <input type="file" id="jsonFile" class="file-input" accept=".json" onchange="importJSON(this)">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>📤 Export Data</h2>
+                    <div class="export-buttons">
+                        <button class="btn" onclick="exportCSV()">Export as CSV</button>
+                        <button class="btn" onclick="exportJSON()">Export as JSON</button>
+                        <button class="btn" onclick="generateReport()">Generate Report</button>
+                        <button class="btn btn-secondary" onclick="clearAllData()">Clear All Data</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>📊 Data Summary</h3>
+                    <div id="dataSummary"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for reports -->
+    <div id="reportModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <div id="reportContent"></div>
+        </div>
+    </div>
+
+    <script>
+        /***********************
+         * Data stores
+         ***********************/
+        let incomeData = [];
+        let expenseData = [];
+        let budgetData = [];
+        let goalData = [];
+        let charts = {};
+
+        /***********************
+         * Initialization
+         ***********************/
+        function init() {
+            initializeMonths();
+            loadData();
+            updateAllDisplays();
+        }
+
+        // Tab management — note: buttons pass `this`
+        function showTab(tabName, btn) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            const tab = document.getElementById(tabName);
+            if (tab) tab.classList.add('active');
+            if (btn) btn.classList.add('active');
+
+            // If reports tab shown, update reports charts
+            if (tabName === 'reports') {
+                // small delay to let canvases render size properly
+                setTimeout(updateReportCharts, 50);
+            }
+        }
+
+        // Initialize month dropdowns
+        function initializeMonths() {
+            const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+            const selects = ['incomeMonth','expenseMonth','budgetMonth'];
+            const currentMonth = new Date().getMonth();
+            selects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                if (!select) return;
+                select.innerHTML = '';
+                months.forEach((month, index) => {
+                    const option = new Option(month, index);
+                    if (index === currentMonth) option.selected = true;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        /***********************
+         * Persistence
+         ***********************/
+        function saveData() {
+            const data = { income: incomeData, expenses: expenseData, budgets: budgetData, goals: goalData };
+            try {
+                localStorage.setItem('financialData', JSON.stringify(data));
+            } catch (e) {
+                console.warn('Could not save to localStorage', e);
+            }
+        }
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem('financialData');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    incomeData = data.income || [];
+                    expenseData = data.expenses || [];
+                    budgetData = data.budgets || [];
+                    goalData = data.goals || [];
+                }
+            } catch (e) {
+                console.warn('Could not load from localStorage', e);
+            }
+        }
+
+        /***********************
+         * Income management
+         ***********************/
+        function addIncome() {
+            const source = document.getElementById('incomeSource').value.trim();
+            const amount = parseFloat(document.getElementById('incomeAmount').value);
+            const category = document.getElementById('incomeCategory').value;
+            const month = parseInt(document.getElementById('incomeMonth').value);
+
+            if (!source) { alert('Please enter a source name.'); return; }
+            if (!amount || amount <= 0) { alert('Please enter a positive amount.'); return; }
+
+            const id = Date.now() + Math.floor(Math.random()*1000);
+            incomeData.push({ id, source, amount, category, month, date: new Date().toISOString() });
+
+            document.getElementById('incomeSource').value = '';
+            document.getElementById('incomeAmount').value = '';
+
+            saveData();
+            updateAllDisplays();
+        }
+
+        function removeIncome(id) {
+            if (!confirm('Remove this income entry?')) return;
+            incomeData = incomeData.filter(item => item.id !== id);
+            saveData();
+            updateAllDisplays();
+        }
+
+        /***********************
+         * Expense management
+         ***********************/
+        function addExpense() {
+            const source = document.getElementById('expenseSource').value.trim();
+            const amount = parseFloat(document.getElementById('expenseAmount').value);
+            const category = document.getElementById('expenseCategory').value;
+            const month = parseInt(document.getElementById('expenseMonth').value);
+
+            if (!source) { alert('Please enter an expense name.'); return; }
+            if (!amount || amount <= 0) { alert('Please enter a positive amount.'); return; }
+
+            const id = Date.now() + Math.floor(Math.random()*1000);
+            expenseData.push({ id, source, amount, category, month, date: new Date().toISOString() });
+
+            document.getElementById('expenseSource').value = '';
+            document.getElementById('expenseAmount').value = '';
+
+            saveData();
+            updateAllDisplays();
+        }
+
+        function removeExpense(id) {
+            if (!confirm('Remove this expense entry?')) return;
+            expenseData = expenseData.filter(item => item.id !== id);
+            saveData();
+            updateAllDisplays();
+        }
+
+        /***********************
+         * Budgets
+         ***********************/
+        function addBudget() {
+            const category = document.getElementById('budgetCategory').value;
+            const amount = parseFloat(document.getElementById('budgetAmount').value);
+            const month = parseInt(document.getElementById('budgetMonth').value);
+
+            if (!amount || amount <= 0) { alert('Please enter a positive budget amount.'); return; }
+
+            const id = Date.now() + Math.floor(Math.random()*1000);
+            budgetData.push({ id, category, amount, month });
+
+            document.getElementById('budgetAmount').value = '';
+            saveData();
+            renderBudgetOverview();
+            updateAllDisplays();
+        }
+
+        function removeBudget(id) {
+            if (!confirm('Remove this budget?')) return;
+            budgetData = budgetData.filter(b => b.id !== id);
+            saveData();
+            renderBudgetOverview();
+            updateAllDisplays();
+        }
+
+        function renderBudgetOverview() {
+            const container = document.getElementById('budgetOverview');
+            container.innerHTML = '';
+            if (!budgetData.length) { container.innerHTML = '<div style="color:#94a3b8;">No budgets set</div>'; return; }
+
+            budgetData.forEach(b => {
+                const spent = expenseData.filter(e => e.category === b.category && e.month === b.month)
+                                         .reduce((s, e) => s + e.amount, 0);
+                const percent = b.amount === 0 ? 0 : ((spent / b.amount) * 100);
+                const percentText = isFinite(percent) ? percent.toFixed(1) : '0.0';
+                const over = spent > b.amount;
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'budget-progress';
+                wrapper.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <div><b>${b.category}</b> <small style="color:#94a3b8;">(${monthName(b.month)})</small></div>
+                        <div><small style="color:#cbd5e1;">₹${spent} / ₹${b.amount}</small> <button class="btn btn-danger" style="margin-left:10px;padding:6px 10px;" onclick="removeBudget(${b.id})">Remove</button></div>
+                    </div>
+                    <div class="progress-bar" style="margin-top:8px;"><div class="progress-fill ${over ? 'over-budget' : ''}" style="width:${Math.min(percent,100)}%"></div></div>
+                    <div class="progress-text"><span>${percentText}%</span><span>${over ? '<span style="color:#f87171;">Over budget</span>' : ''}</span></div>
+                `;
+                container.appendChild(wrapper);
+            });
+        }
+
+        /***********************
+         * Goals
+         ***********************/
+        function addGoal() {
+            const name = document.getElementById('goalName').value.trim();
+            const target = parseFloat(document.getElementById('goalTarget').value);
+            const deadline = document.getElementById('goalDeadline').value;
+            const current = parseFloat(document.getElementById('goalCurrent').value) || 0;
+
+            if (!name) { alert('Please enter a goal name.'); return; }
+            if (!target || target <= 0) { alert('Please enter a positive target.'); return; }
+
+            const id = Date.now() + Math.floor(Math.random()*1000);
+            goalData.push({ id, name, target, deadline, current });
+
+            document.getElementById('goalName').value = '';
+            document.getElementById('goalTarget').value = '';
+            document.getElementById('goalDeadline').value = '';
+            document.getElementById('goalCurrent').value = '0';
+
+            saveData();
+            renderGoals();
+            updateAllDisplays();
+        }
+
+        function removeGoal(id) {
+            if (!confirm('Remove this goal?')) return;
+            goalData = goalData.filter(g => g.id !== id);
+            saveData();
+            renderGoals();
+            updateAllDisplays();
+        }
+
+        function renderGoals() {
+            const container = document.getElementById('goalsProgress');
+            container.innerHTML = '';
+            if (!goalData.length) { container.innerHTML = '<div style="color:#94a3b8;">No goals added</div>'; return; }
+
+            goalData.forEach(g => {
+                const percent = g.target === 0 ? 0 : ((g.current / g.target) * 100);
+                const percentText = isFinite(percent) ? percent.toFixed(1) : '0.0';
+                const wrapper = document.createElement('div');
+                wrapper.className = 'goal-card';
+                wrapper.innerHTML = `
+                    <div class="goal-header">
+                        <div class="goal-name">${g.name}</div>
+                        <div style="display:flex;gap:10px;align-items:center;">
+                            <div class="goal-target">₹${g.current} / ₹${g.target}</div>
+                            <button class="btn btn-danger" style="padding:6px 10px;" onclick="removeGoal(${g.id})">Remove</button>
+                        </div>
+                    </div>
+                    <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(percent,100)}%"></div></div>
+                    <div class="progress-text"><span>${percentText}%</span> <span>Deadline: ${g.deadline || 'N/A'}</span></div>
+                `;
+                container.appendChild(wrapper);
+            });
+        }
+
+        /***********************
+         * UI Rendering
+         ***********************/
+        function updateAllDisplays() {
+            updateSummary();
+            renderIncomeEntries();
+            renderExpenseEntries();
+            renderTransactions();
+            renderBudgetOverview();
+            renderGoals();
+            updateCharts();
+            updateDataSummary();
+        }
+
+        function updateSummary() {
+            const currentMonth = new Date().getMonth();
+            const totalIncome = incomeData.filter(i => i.month === currentMonth).reduce((s,i)=>s+i.amount,0);
+            const totalExpense = expenseData.filter(e => e.month === currentMonth).reduce((s,e)=>s+e.amount,0);
+            const savings = totalIncome - totalExpense;
+            let ratio = '1:0';
+            if (totalIncome > 0) ratio = `1:${(totalExpense / totalIncome).toFixed(2)}`;
+            document.getElementById('totalIncomeDisplay').innerText = `₹${numberFormat(totalIncome)}`;
+            document.getElementById('totalExpenseDisplay').innerText = `₹${numberFormat(totalExpense)}`;
+            document.getElementById('savingsDisplay').innerText = `₹${numberFormat(savings)}`;
+            document.getElementById('ratioDisplay').innerText = ratio;
+            const budgetStatus = totalIncome === 0 ? 0 : ((totalExpense / totalIncome) * 100).toFixed(1);
+            document.getElementById('budgetStatusDisplay').innerText = `${budgetStatus}%`;
+        }
+
+        function renderIncomeEntries() {
+            const container = document.getElementById('incomeEntries');
+            container.innerHTML = '';
+            if (!incomeData.length) { container.innerHTML = '<div style="color:#94a3b8;">No income yet</div>'; return; }
+            incomeData.slice().reverse().forEach(i => {
+                const div = document.createElement('div');
+                div.className = 'entry';
+                div.innerHTML = `
+                    <div class="entry-info">
+                        <div class="entry-name">${escapeHtml(i.source)} <span class="category-tag">${escapeHtml(i.category)}</span></div>
+                        <div class="entry-details">${new Date(i.date).toLocaleString()}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="income-amount entry-amount">+₹${numberFormat(i.amount)}</div>
+                        <button class="btn btn-danger" onclick="removeIncome(${i.id})">X</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderExpenseEntries() {
+            const container = document.getElementById('expenseEntries');
+            container.innerHTML = '';
+            if (!expenseData.length) { container.innerHTML = '<div style="color:#94a3b8;">No expenses yet</div>'; return; }
+            expenseData.slice().reverse().forEach(e => {
+                const div = document.createElement('div');
+                div.className = 'entry';
+                div.style.borderLeftColor = '#f87171';
+                div.innerHTML = `
+                    <div class="entry-info">
+                        <div class="entry-name">${escapeHtml(e.source)} <span class="category-tag">${escapeHtml(e.category)}</span></div>
+                        <div class="entry-details">${new Date(e.date).toLocaleString()}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="expense-amount entry-amount">-₹${numberFormat(e.amount)}</div>
+                        <button class="btn btn-danger" onclick="removeExpense(${e.id})">X</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function renderTransactions() {
+            const container = document.getElementById('recentTransactions');
+            container.innerHTML = '';
+            const all = [
+                ...incomeData.map(i => ({...i, type:'income'})),
+                ...expenseData.map(e => ({...e, type:'expense'}))
+            ].sort((a,b) => new Date(b.date) - new Date(a.date));
+            if (!all.length) { container.innerHTML = '<div style="color:#94a3b8;">No transactions yet</div>'; return; }
+            all.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'entry';
+                div.style.borderLeftColor = item.type === 'income' ? '#4ade80' : '#f87171';
+                div.innerHTML = `
+                    <div class="entry-info">
+                        <div class="entry-name">${escapeHtml(item.source)} <span class="category-tag">${escapeHtml(item.category)}</span></div>
+                        <div class="entry-details">${new Date(item.date).toLocaleString()}</div>
+                    </div>
+                    <div class="entry-amount ${item.type === 'income' ? 'income-amount' : 'expense-amount'}">
+                        ${item.type === 'income' ? '+' : '-'}₹${numberFormat(item.amount)}
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        /***********************
+         * Charts
+         ***********************/
+        function destroyCharts() {
+            Object.values(charts).forEach(c => { try { if (c && c.destroy) c.destroy(); } catch(e){} });
+            charts = {};
+        }
+
+        function updateCharts() {
+            // Update dashboard charts
+            destroyCharts();
+            const ctxMonthly = document.getElementById('monthlyChart').getContext('2d');
+            const ctxCategory = document.getElementById('categoryChart').getContext('2d');
+            const ctxCumulative = document.getElementById('cumulativeChart').getContext('2d');
+            const ctxBudget = document.getElementById('budgetChart').getContext('2d');
+
+            const monthsLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const monthlyIncome = new Array(12).fill(0);
+            const monthlyExpense = new Array(12).fill(0);
+            incomeData.forEach(i => { if (typeof i.month === 'number') monthlyIncome[i.month] += i.amount; });
+            expenseData.forEach(e => { if (typeof e.month === 'number') monthlyExpense[e.month] += e.amount; });
+
+            charts.monthly = new Chart(ctxMonthly, {
+                type: 'bar',
+                data: {
+                    labels: monthsLabels,
+                    datasets: [
+                        { label: 'Income', data: monthlyIncome, backgroundColor: optionsColorArray('income', monthlyIncome.length) },
+                        { label: 'Expense', data: monthlyExpense, backgroundColor: optionsColorArray('expense', monthlyExpense.length) }
+                    ]
+                },
+                options: { responsive:true, maintainAspectRatio:false }
+            });
+
+            const catTotals = {};
+            expenseData.forEach(e => catTotals[e.category] = (catTotals[e.category]||0)+e.amount);
+            charts.category = new Chart(ctxCategory, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(catTotals),
+                    datasets: [{ data: Object.values(catTotals), backgroundColor: colorPalette(Object.keys(catTotals).length) }]
+                },
+                options: { responsive:true, maintainAspectRatio:false }
+            });
+
+            let cumulative = 0;
+            const cumulativeData = [];
+            for (let m=0;m<12;m++) { cumulative += monthlyIncome[m] - monthlyExpense[m]; cumulativeData.push(cumulative); }
+            let expenseCumulative = 0;
+            const cumulativeExpenseData = [];
+            for (let m = 0; m < 12; m++) {expenseCumulative += monthlyExpense[m];cumulativeExpenseData.push(expenseCumulative);}
+            charts.cumulative = new Chart(ctxCumulative, {
+                type:'line',
+                data: { labels: monthsLabels, datasets:[ { label:'Net Savings', data: cumulativeData, borderColor:'#64ffda', fill:false }, {label:'Cumulative Expenses', data: cumulativeExpenseData, borderColor: '#f87171', fill:false } ] },
+                options: { responsive:true, maintainAspectRatio:false }
+            });
+
+            const budgetTotals = {};
+            budgetData.forEach(b => budgetTotals[b.category] = (budgetTotals[b.category]||0) + b.amount);
+            const actualTotals = {};
+            expenseData.forEach(e => actualTotals[e.category] = (actualTotals[e.category]||0) + e.amount);
+            const categories = [...new Set([ ...Object.keys(budgetTotals), ...Object.keys(actualTotals) ])];
+            charts.budget = new Chart(ctxBudget, {
+                type:'bar',
+                data: {
+                    labels: categories,
+                    datasets: [
+                        { label: 'Budget', data: categories.map(c => budgetTotals[c] || 0), backgroundColor: optionsColorArray('budget', categories.length) },
+                        { label: 'Actual', data: categories.map(c => actualTotals[c] || 0), backgroundColor: optionsColorArray('expense', categories.length) }
+                    ]
+                },
+                options: { responsive:true, maintainAspectRatio:false }
+            });
+        }
+
+        function updateReportCharts() {
+            // Reuse destroyCharts so dashboard charts replaced
+            destroyCharts();
+            const monthsLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+            const monthlyIncome = new Array(12).fill(0);
+            const monthlyExpense = new Array(12).fill(0);
+            incomeData.forEach(i => { if (typeof i.month === 'number') monthlyIncome[i.month] += i.amount; });
+            expenseData.forEach(e => { if (typeof e.month === 'number') monthlyExpense[e.month] += e.amount; });
+
+            const ctxIncome = document.getElementById('incomeTrendChart').getContext('2d');
+            const ctxExpense = document.getElementById('expenseTrendChart').getContext('2d');
+            const ctxNetWorth = document.getElementById('netWorthChart').getContext('2d');
+            const ctxCat = document.getElementById('categoryAnalysisChart').getContext('2d');
+
+            charts.incomeTrend = new Chart(ctxIncome, { type:'line', data:{ labels:monthsLabels, datasets:[{ label:'Income', data:monthlyIncome, borderColor:'#4ade80', fill:false }] }, options:{ responsive:true, maintainAspectRatio:false }});
+            charts.expenseTrend = new Chart(ctxExpense, { type:'line', data:{ labels:monthsLabels, datasets:[{ label:'Expenses', data:monthlyExpense, borderColor:'#f87171', fill:false }] }, options:{ responsive:true, maintainAspectRatio:false }});
+
+            let net=0; const netSeries=[];
+            for (let m=0;m<12;m++){ net += monthlyIncome[m]-monthlyExpense[m]; netSeries.push(net); }
+            charts.netWorth = new Chart(ctxNetWorth, { type:'line', data:{ labels:monthsLabels, datasets:[{ label:'Net Worth', data:netSeries, borderColor:'#64ffda', fill:false }] }, options:{ responsive:true, maintainAspectRatio:false } });
+
+            const catTotals = {};
+            expenseData.forEach(e => catTotals[e.category] = (catTotals[e.category]||0) + e.amount);
+            charts.categoryAnalysis = new Chart(ctxCat, { type:'bar', data:{ labels:Object.keys(catTotals), datasets:[{ label:'Spent', data:Object.values(catTotals), backgroundColor: colorPalette(Object.keys(catTotals).length) }] }, options:{ responsive:true, maintainAspectRatio:false }});
+        }
+
+        /***********************
+         * Data import/export
+         ***********************/
+        function exportCSV() {
+            const rows = [['Name','Amount','Category','Type','Month']];
+            incomeData.forEach(i => rows.push([i.source, i.amount, i.category, 'Income', i.month]));
+            expenseData.forEach(e => rows.push([e.source, e.amount, e.category, 'Expense', e.month]));
+            const csv = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(',')).join('\n');
+            downloadFile('financial-data.csv', csv, 'text/csv');
+        }
+
+        function exportJSON() {
+            const data = { income: incomeData, expenses: expenseData, budgets: budgetData, goals: goalData };
+            downloadFile('financial-data.json', JSON.stringify(data, null, 2), 'application/json');
+        }
+
+        function downloadFile(filename, content, mime='text/plain') {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+            a.remove(); URL.revokeObjectURL(url);
+        }
+
+        function importCSV(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const text = e.target.result;
+                const rows = parseCSV(text);
+                // Expecting header: Name, Amount, Category, Type, Month (0-11)
+                rows.forEach((r, idx) => {
+                    if (idx === 0) return; // skip header
+                    if (r.length < 5) return;
+                    const [name, amountStr, category, type, monthStr] = r;
+                    const amount = parseFloat(amountStr) || 0;
+                    const month = parseInt(monthStr);
+                    if (type.toLowerCase().includes('income')) {
+                        incomeData.push({ id: Date.now()+Math.floor(Math.random()*1000), source: name, amount, category, month, date: new Date().toISOString() });
+                    } else {
+                        expenseData.push({ id: Date.now()+Math.floor(Math.random()*1000), source: name, amount, category, month, date: new Date().toISOString() });
+                    }
+                });
+                saveData();
+                updateAllDisplays();
+                input.value = '';
+                alert('CSV imported.');
+            };
+            reader.readAsText(file);
+        }
+
+        function parseCSV(text) {
+            // Simple CSV parser (handles quoted cells)
+            const lines = [];
+            const rows = text.split(/\r?\n/);
+            for (let r of rows) {
+                if (!r.trim()) continue;
+                const cells = [];
+                let cur = '', inQuotes = false;
+                for (let i=0;i<r.length;i++){
+                    const ch = r[i];
+                    if (ch === '"' && r[i+1] === '"') { cur += '"'; i++; continue; }
+                    if (ch === '"') { inQuotes = !inQuotes; continue; }
+                    if (ch === ',' && !inQuotes) { cells.push(cur); cur=''; continue; }
+                    cur += ch;
+                }
+                cells.push(cur);
+                lines.push(cells.map(c => c.trim()));
+            }
+            return lines;
+        }
+
+        function importJSON(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    incomeData = (data.income || []).concat(incomeData);
+                    expenseData = (data.expenses || []).concat(expenseData);
+                    budgetData = (data.budgets || []).concat(budgetData);
+                    goalData = (data.goals || []).concat(goalData);
+                    saveData();
+                    updateAllDisplays();
+                    input.value = '';
+                    alert('JSON imported.');
+                } catch (err) {
+                    alert('Invalid JSON file.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearAllData() {
+            if (!confirm('Clear all data permanently?')) return;
+            incomeData = []; expenseData = []; budgetData = []; goalData = [];
+            saveData();
+            updateAllDisplays();
+        }
+
+        /***********************
+         * Reports & modal
+         ***********************/
+        function generateReport() {
+            const totalIncome = incomeData.reduce((s,i)=>s+i.amount,0);
+            const totalExpense = expenseData.reduce((s,e)=>s+e.amount,0);
+            const net = totalIncome - totalExpense;
+            const byCategory = {};
+            expenseData.forEach(e => byCategory[e.category] = (byCategory[e.category]||0) + e.amount);
+            const topCategories = Object.entries(byCategory).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+            const content = document.getElementById('reportContent');
+            content.innerHTML = `<h2>Financial Report</h2>
+                <p><b>Total Income:</b> ₹${numberFormat(totalIncome)} &nbsp;&nbsp; <b>Total Expense:</b> ₹${numberFormat(totalExpense)} &nbsp;&nbsp; <b>Net:</b> ₹${numberFormat(net)}</p>
+                <h3>Top Expense Categories</h3>
+                <ul>${topCategories.map(t=>`<li>${escapeHtml(t[0])}: ₹${numberFormat(t[1])}</li>`).join('')}</ul>
+                <h3>Goals</h3>
+                <ul>${goalData.length ? goalData.map(g=>`<li>${escapeHtml(g.name)} — ₹${numberFormat(g.current)} / ₹${numberFormat(g.target)} (Deadline: ${g.deadline || 'N/A'})</li>`).join('') : '<li>No goals set</li>'}</ul>
+                <div style="margin-top:10px;"><button class="btn" onclick="exportReportPDF()">Export as JSON</button></div>
+            `;
+            openModal();
+        }
+
+        function openModal() { document.getElementById('reportModal').style.display = 'block'; }
+        function closeModal() { document.getElementById('reportModal').style.display = 'none'; }
+
+        function exportReportPDF() {
+            // Simple export by providing JSON export (not a real PDF). Could integrate libs later.
+            exportJSON();
+        }
+
+        /***********************
+         * Helpers
+         ***********************/
+        function numberFormat(n) { return Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+        function escapeHtml(s) { if (s === undefined || s === null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+        function monthName(i) { const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return m[i] || 'N/A'; }
+
+        function updateDataSummary() {
+            const container = document.getElementById('dataSummary');
+            const totIncome = incomeData.reduce((s,i)=>s+i.amount,0);
+            const totExpense = expenseData.reduce((s,e)=>s+e.amount,0);
+            const totBudgets = budgetData.length;
+            const totGoals = goalData.length;
+            container.innerHTML = `
+                <div style="color:#cbd5e1;">Total Income Entries: <b>${incomeData.length}</b> (₹${numberFormat(totIncome)})</div>
+                <div style="color:#cbd5e1;">Total Expense Entries: <b>${expenseData.length}</b> (₹${numberFormat(totExpense)})</div>
+                <div style="color:#cbd5e1;">Budgets: <b>${totBudgets}</b> • Goals: <b>${totGoals}</b></div>
+            `;
+        }
+
+        // small utility to build color palettes
+        function colorPalette(n) {
+            const preset = ['#f87171','#60a5fa','#fbbf24','#34d399','#a78bfa','#f472b6','#22d3ee','#94a3b8','#e5e7eb','#fb7185','#60a5fa','#7dd3fc'];
+            const out = [];
+            for (let i=0;i<n;i++) out.push(preset[i % preset.length]);
+            return out;
+        }
+        function optionsColorArray(type, n) {
+            if (type === 'income') return colorPalette(n).map(c => c.replace('#',''));
+            return colorPalette(n);
+        }
+
+        // page load
+        window.onload = init;
+
+        // close modal when clicking outside content
+        window.addEventListener('click', function(e) {
+            const modal = document.getElementById('reportModal');
+            if (e.target === modal) closeModal();
+        });
+    </script>
+</body>
+</html>
